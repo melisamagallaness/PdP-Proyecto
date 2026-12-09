@@ -1,0 +1,26 @@
+[
+  {
+    "tipo": "Normal",
+    "id": 1,
+    "titulo": "Diseñar algoritmo de ordenamiento",
+    "descripcion": "Implementar y comparar bubble sort y quicksort.",
+    "estado": "Pendiente",
+    "creacion": "01/10/2025 a las 09:00 hs",
+    "ultimaEdicion": "01/10/2025 a las 09:00 hs",
+    "vencimiento": "15/10/2025",
+    "dificultad": "Medio",
+    "eliminada": false
+  },
+  {
+    "tipo": "Normal",
+    "id": 2,
+    "titulo": "Configurar red local IPv4",
+    "descripcion": null,
+    "estado": "En Curso",
+    "creacion": "02/10/2025 a las 10:30 hs",
+    "ultimaEdicion": "02/10/2025 a las 10:30 hs",
+    "vencimiento": null,
+    "dificultad": "Fácil",
+    "eliminada": false
+  }
+]
