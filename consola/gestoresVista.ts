@@ -238,7 +238,7 @@ export function mostrarEstadisticasConsola(tareas: readonly Tarea[]): void {
 
 export function mostrarInferenciasConsola(tareas: readonly Tarea[]): void {
     const altas = consultarTareasPrioridadAlta(tareas);
-    const vencidas = consultarTareasVencidas(tareas);
+    const vencidas = consultarTareasVencidas(tareas,Date.now());
 
     console.log("\n--- INFERENCIAS LÓGICAS ---");
     console.log(`Tareas de Prioridad Alta (${altas.length}):`);

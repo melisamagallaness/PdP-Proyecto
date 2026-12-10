@@ -1,24 +1,30 @@
 import { Tarea } from "../clases/Tarea.js";
 import { ESTADOS, DIFICULTADES } from "./constantes.js";
 import { parsearFechaATimestamp } from "./fechas.js";
+import { obtenerActivas, pipe } from "./estadisticas.js";
 
-// --- PROGRAMACIÓN LÓGICA (Predicados atómicos y reglas declarativas) ---
+// --- PROGRAMACIÓN FUNCIONAL (Funciones puras, combinadores y orden superior) ---
 
-export type PredicadoTarea = (tarea: Tarea) => boolean;
+export type CriterioTarea = (tarea: Tarea) => boolean;
 
-// 1. Predicados atómicos (un predicado = una idea)
-const estaActiva: PredicadoTarea = (tarea) => !tarea.eliminada;
+// Combinadores puros de funciones booleanas
+const y = (...criterios: CriterioTarea[]): CriterioTarea =>
+    (tarea: Tarea): boolean => criterios.every((fn) => fn(tarea));
 
-const noEstaFinalizada: PredicadoTarea = (tarea) =>
+const o = (...criterios: CriterioTarea[]): CriterioTarea =>
+    (tarea: Tarea): boolean => criterios.some((fn) => fn(tarea));
+
+// 1. Criterios atómicos puros (una función = una responsabilidad)
+const noEstaFinalizada: CriterioTarea = (tarea) =>
     tarea.estado !== ESTADOS.TERMINADA && tarea.estado !== ESTADOS.CANCELADA;
 
-const tieneVencimiento: PredicadoTarea = (tarea) => Boolean(tarea.vencimiento);
+const tieneVencimiento: CriterioTarea = (tarea) => Boolean(tarea.vencimiento);
 
-const esDificil: PredicadoTarea = (tarea) => tarea.dificultad === DIFICULTADES.DIFICIL;
+const esDificil: CriterioTarea = (tarea) => tarea.dificultad === DIFICULTADES.DIFICIL;
 
-const esSubclasePrioritaria: PredicadoTarea = (tarea) => tarea.tipo === "Prioritaria";
+const esSubclasePrioritaria: CriterioTarea = (tarea) => tarea.tipo === "Prioritaria";
 
-const extraerPalabrasClave = (tarea: Tarea): Set<string> =>
+const extraerPalabrasClave = (tarea: Tarea): ReadonlySet<string> =>
     new Set(
         tarea.titulo
             .toLowerCase()
@@ -26,35 +32,34 @@ const extraerPalabrasClave = (tarea: Tarea): Set<string> =>
             .filter((palabra) => palabra.length > 3)
     );
 
-// 2. Reglas de inferencia (cláusulas ordenadas de la más restrictiva a la menos restrictiva)
+// 2. Funciones de criterio compuestas (100% puras)
 
 /**
- * Regla: Una tarea es de prioridad alta si está activa, no finalizada,
- * y es de tipo Prioritaria o de dificultad Difícil.
+ * Determina si una tarea es de prioridad alta:
+ * debe no estar finalizada y ser de subclase Prioritaria o de dificultad Difícil.
  */
-export const esPrioridadAlta: PredicadoTarea = (tarea) =>
-    estaActiva(tarea) &&
-    noEstaFinalizada(tarea) &&
-    (esSubclasePrioritaria(tarea) || esDificil(tarea));
+export const esPrioridadAlta: CriterioTarea = y(
+    noEstaFinalizada,
+    o(esSubclasePrioritaria, esDificil)
+);
 
 /**
- * Regla: Una tarea está vencida si está activa, tiene vencimiento,
- * no está finalizada y su fecha es anterior al momento actual.
+ * Función currificada pura que evalúa si una tarea venció antes del timestamp inyectado.
  */
-export const estaVencida = (ahoraTimestamp: number): PredicadoTarea =>
-    (tarea) =>
-        estaActiva(tarea) &&
-        tieneVencimiento(tarea) &&
-        noEstaFinalizada(tarea) &&
-        parsearFechaATimestamp(tarea.vencimiento) < ahoraTimestamp;
+export const estaVencida = (ahoraTimestamp: number): CriterioTarea =>
+    y(
+        tieneVencimiento,
+        noEstaFinalizada,
+        (tarea) => parsearFechaATimestamp(tarea.vencimiento) < ahoraTimestamp
+    );
 
 /**
- * Regla: Dos tareas están relacionadas si son distintas, ambas están activas,
- * y comparten dificultad o al menos una palabra clave en su título.
+ * Función currificada pura que determina si dos tareas están relacionadas
+ * por compartir dificultad o al menos una palabra clave en su título.
  */
-export const sonTareasRelacionadas = (tareaBase: Tarea): PredicadoTarea =>
+export const sonTareasRelacionadas = (tareaBase: Tarea): CriterioTarea =>
     (candidata) => {
-        if (tareaBase.id === candidata.id || !estaActiva(candidata)) return false;
+        if (tareaBase.id === candidata.id) return false;
         if (tareaBase.dificultad === candidata.dificultad) return true;
 
         const palabrasBase = extraerPalabrasClave(tareaBase);
@@ -62,19 +67,28 @@ export const sonTareasRelacionadas = (tareaBase: Tarea): PredicadoTarea =>
         return [...palabrasBase].some((palabra) => palabrasCandidata.has(palabra));
     };
 
-// 3. Consultas
+// 3. Consultas puras mediante composición (pipe + filter)
 
 export const consultarTareasPrioridadAlta = (tareas: readonly Tarea[]): readonly Tarea[] =>
-    Object.freeze(tareas.filter(esPrioridadAlta));
+    pipe(
+        obtenerActivas,
+        (activas) => Object.freeze(activas.filter(esPrioridadAlta))
+    )(tareas);
 
 export const consultarTareasVencidas = (
     tareas: readonly Tarea[],
-    ahoraTimestamp: number = Date.now()
+    ahoraTimestamp: number
 ): readonly Tarea[] =>
-    Object.freeze(tareas.filter(estaVencida(ahoraTimestamp)));
+    pipe(
+        obtenerActivas,
+        (activas) => Object.freeze(activas.filter(estaVencida(ahoraTimestamp)))
+    )(tareas);
 
 export const consultarTareasRelacionadas = (
     tareas: readonly Tarea[],
     tareaBase: Tarea
 ): readonly Tarea[] =>
-    Object.freeze(tareas.filter(sonTareasRelacionadas(tareaBase)));
+    pipe(
+        obtenerActivas,
+        (activas) => Object.freeze(activas.filter(sonTareasRelacionadas(tareaBase)))
+    )(tareas);
