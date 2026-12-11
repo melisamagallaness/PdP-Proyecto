@@ -15,9 +15,16 @@ import {
  * Punto de entrada principal del sistema (Programación Estructurada).
  */
 async function main(): Promise<void> {
-    const rl = readline.createInterface({ input, output });
     const repositorio = new RepositorioTareas("tareas.json");
-    let tareas: readonly Tarea[] = repositorio.cargar();
+    let tareas: readonly Tarea[];
+    try {
+        tareas = repositorio.cargar();
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return;
+    }
+    const rl = readline.createInterface({ input, output });
 
     console.log(`\nSistema iniciado. ${tareas.length} registros cargados desde tareas.json.`);
 
@@ -35,21 +42,22 @@ async function main(): Promise<void> {
 
         if (opcion === 1) {
             tareas = await flujoListarYOrdenar(rl, tareas);
-            repositorio.guardar(tareas);
         } else if (opcion === 2) {
             tareas = await flujoBuscarTarea(rl, tareas);
-            repositorio.guardar(tareas);
         } else if (opcion === 3) {
             tareas = await flujoCrearTarea(rl, tareas);
-            repositorio.guardar(tareas);
         } else if (opcion === 4) {
             mostrarEstadisticasConsola(tareas);
         } else if (opcion === 5) {
             mostrarInferenciasConsola(tareas);
         }
+
+        if (opcion <= 3 && !repositorio.guardar(tareas)) {
+            console.error("\nNo se pudo guardar en tareas.json. Los cambios siguen en memoria. Podés reintentar con [0] Guardar y salir.");
+            opcion = -1;
+        }
     }
 
-    repositorio.guardar(tareas);
     console.log("\nDatos guardados en tareas.json. ¡Hasta luego!");
     rl.close();
 }

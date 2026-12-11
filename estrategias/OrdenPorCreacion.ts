@@ -7,6 +7,9 @@ import { parsearFechaATimestamp } from "../funciones/fechas.js";
 export class OrdenPorCreacion implements EstrategiaOrden {
     /**
      * Ordena las tareas comparando los timestamps de sus fechas de creación.
+     * Método síncrono de instancia (POO, patrón Strategy). Usa sort, un método de orden
+     * superior, con un comparador como callback. El comparador es puro con la zona horaria fija. Convierte las fechas dadas en timestamps.
+     * El ordenamiento es puro bajo esas condiciones. sort modifica solo la copia superficial del arreglo.
      * @param tareas Lista inmutable de tareas a ordenar.
      * @returns Nuevo arreglo ordenado cronológicamente por fecha de creación ascendente.
      */

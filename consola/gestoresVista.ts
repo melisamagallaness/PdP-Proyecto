@@ -1,7 +1,7 @@
 import { Interface } from "node:readline/promises";
 import { Tarea, DatosTarea } from "../clases/Tarea.js";
 import { TareaConPrioridad } from "../clases/TareaConPrioridad.js";
-import { ESTADOS, DIFICULTADES, EstadoTarea, DificultadTarea } from "../funciones/constantes.js";
+import { ESTADOS, DIFICULTADES, PESO_DIFICULTAD, EstadoTarea, DificultadTarea } from "../funciones/constantes.js";
 import { esFechaValida } from "../funciones/fechas.js";
 import {
     obtenerActivas,
@@ -21,6 +21,13 @@ import { OrdenPorCreacion } from "../estrategias/OrdenPorCreacion.js";
 import { OrdenPorDificultad } from "../estrategias/OrdenPorDificultad.js";
 import { pedirDatoValido, pedirOpcionRango } from "./consolaHelpers.js";
 
+const DIFICULTAD_POR_OPCION: Readonly<Record<number, DificultadTarea>> = Object.freeze({
+    1: DIFICULTADES.FACIL,
+    2: DIFICULTADES.MEDIO,
+    3: DIFICULTADES.DIFICIL
+});
+
+// POO: el patrón Strategy permite elegir por número un objeto con el mismo método ordenar.
 const ESTRATEGIAS_ORDEN: Readonly<Record<number, EstrategiaOrden>> = Object.freeze({
     1: new OrdenPorTitulo(),
     2: new OrdenPorVencimiento(),
@@ -28,6 +35,11 @@ const ESTRATEGIAS_ORDEN: Readonly<Record<number, EstrategiaOrden>> = Object.free
     4: new OrdenPorDificultad()
 });
 
+/**
+ * Función asíncrona exportada. Usa un flujo imperativo para pedir datos por pasos y POO
+ * para instanciar Tarea o TareaConPrioridad. Es impura por la E/S, el reloj y el ID aleatorio.
+ * Los validadores son predicados puros con la zona horaria fija. El spread agrega la tarea a un arreglo nuevo.
+ */
 export async function flujoCrearTarea(
     rl: Interface,
     tareas: readonly Tarea[]
@@ -44,11 +56,6 @@ export async function flujoCrearTarea(
     const descripcion = descInput.trim() === "" ? null : descInput.trim();
 
     const difOp = await pedirOpcionRango(rl, "3. Dificultad ([1] Fácil / [2] Media / [3] Difícil): ", 1, 3);
-    const mapaDif: Record<number, DificultadTarea> = {
-        1: DIFICULTADES.FACIL,
-        2: DIFICULTADES.MEDIO,
-        3: DIFICULTADES.DIFICIL
-    };
 
     const vencInput = await pedirDatoValido(
         rl,
@@ -62,7 +69,7 @@ export async function flujoCrearTarea(
     const datos: DatosTarea = {
         titulo,
         descripcion,
-        dificultad: mapaDif[difOp],
+        dificultad: DIFICULTAD_POR_OPCION[difOp],
         vencimiento: vencInput.trim() === "" ? null : vencInput.trim()
     };
 
@@ -71,6 +78,11 @@ export async function flujoCrearTarea(
     return [...tareas, nueva];
 }
 
+/**
+ * Función asíncrona exportada e impura por la E/S. Coordina el menú de forma imperativa,
+ * aplica filtros currificados del paradigma funcional y usa polimorfismo para ordenar
+ * mediante el método de la estrategia elegida.
+ */
 export async function flujoListarYOrdenar(
     rl: Interface,
     tareas: readonly Tarea[]
@@ -103,6 +115,10 @@ export async function flujoListarYOrdenar(
     return await seleccionarYGestionarLista(rl, ordenadas, tareas);
 }
 
+/**
+ * Función asíncrona exportada e impura por la E/S. El flujo imperativo delega la búsqueda
+ * a una composición funcional pura. Primero pasa el texto y luego aplica el filtro resultante a las tareas.
+ */
 export async function flujoBuscarTarea(
     rl: Interface,
     tareas: readonly Tarea[]
@@ -118,6 +134,10 @@ export async function flujoBuscarTarea(
     return await seleccionarYGestionarLista(rl, coincidencias, tareas);
 }
 
+/**
+ * Función auxiliar asíncrona e impura. Usa forEach, un método de orden superior,
+ * con un callback impuro que imprime cada tarea. Después pide una selección y delega la acción.
+ */
 async function seleccionarYGestionarLista(
     rl: Interface,
     listaVisible: readonly Tarea[],
@@ -134,6 +154,11 @@ async function seleccionarYGestionarLista(
     return await gestionarDetalleTarea(rl, listaVisible[sel - 1], todasLasTareas);
 }
 
+/**
+ * Función auxiliar asíncrona. Usa control imperativo para elegir la acción y métodos del objeto Tarea.
+ * Es impura por la E/S. El callback de map que elimina lógicamente también es impuro porque
+ * la tarea nueva recibe una fecha de edición del reloj. La consulta de relacionadas es pura.
+ */
 async function gestionarDetalleTarea(
     rl: Interface,
     tarea: Tarea,
@@ -145,7 +170,9 @@ async function gestionarDetalleTarea(
     console.log(`Título:         ${tarea.titulo}`);
     console.log(`Descripción:    ${tarea.descripcion || "(Sin descripción)"}`);
     console.log(`Estado:         ${tarea.estado}`);
-    console.log(`Dificultad:     ${tarea.dificultad}`);
+    const nivel = PESO_DIFICULTAD[tarea.dificultad] ?? 0;
+    const estrellas = "★".repeat(nivel) + "☆".repeat(3 - nivel);
+    console.log(`Dificultad:     ${estrellas} ${tarea.dificultad}`);
     console.log(`Vencimiento:    ${tarea.vencimiento || "(Sin fecha)"}`);
     console.log(`Creación:       ${tarea.creacion}`);
     console.log(`Última edición: ${tarea.ultimaEdicion}`);
@@ -166,6 +193,11 @@ async function gestionarDetalleTarea(
     return tareas;
 }
 
+/**
+ * Función auxiliar asíncrona e impura por la E/S y la lectura del reloj en actualizar.
+ * Construye los cambios de forma imperativa. El callback puro de map devuelve la tarea ya
+ * actualizada o la original. El arreglo recibido se conserva y map devuelve uno nuevo.
+ */
 async function editarTareaInteractivo(
     rl: Interface,
     tarea: Tarea,
@@ -195,11 +227,6 @@ async function editarTareaInteractivo(
         0,
         3
     );
-    const mapaDif: Record<number, DificultadTarea> = {
-        1: DIFICULTADES.FACIL,
-        2: DIFICULTADES.MEDIO,
-        3: DIFICULTADES.DIFICIL
-    };
 
     const nuevoVenc = await pedirDatoValido(
         rl,
@@ -213,7 +240,7 @@ async function editarTareaInteractivo(
     if (nuevaDesc === " ") cambios.descripcion = null;
     else if (nuevaDesc.trim() !== "") cambios.descripcion = nuevaDesc.trim();
     if (nuevoEstadoOp !== 0) cambios.estado = mapaEstados[nuevoEstadoOp];
-    if (nuevaDifOp !== 0) cambios.dificultad = mapaDif[nuevaDifOp];
+    if (nuevaDifOp !== 0) cambios.dificultad = DIFICULTAD_POR_OPCION[nuevaDifOp];
     if (nuevoVenc === " ") cambios.vencimiento = null;
     else if (nuevoVenc.trim() !== "") cambios.vencimiento = nuevoVenc.trim();
 
@@ -222,6 +249,10 @@ async function editarTareaInteractivo(
     return tareas.map((t) => (t.id === tarea.id ? actualizada : t));
 }
 
+/**
+ * Procedimiento síncrono exportado (void). Delega el cálculo a una función pura.
+ * Es impuro porque imprime los resultados con callbacks de forEach que también hacen salida.
+ */
 export function mostrarEstadisticasConsola(tareas: readonly Tarea[]): void {
     const stats = generarEstadisticas(tareas);
     console.log("\n--- ESTADÍSTICAS DEL SISTEMA ---");
@@ -236,6 +267,11 @@ export function mostrarEstadisticasConsola(tareas: readonly Tarea[]): void {
     });
 }
 
+/**
+ * Procedimiento síncrono exportado (void) e impuro por la salida y la lectura de Date.now().
+ * Usa consultas funcionales sobre reglas de inferencia. Pasar la hora como argumento
+ * permite evaluar los vencimientos como una consulta pura con la zona horaria fija.
+ */
 export function mostrarInferenciasConsola(tareas: readonly Tarea[]): void {
     const altas = consultarTareasPrioridadAlta(tareas);
     const vencidas = consultarTareasVencidas(tareas,Date.now());
