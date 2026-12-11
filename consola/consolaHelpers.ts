@@ -1,7 +1,9 @@
 import { Interface } from "node:readline/promises";
 
 /**
- * Solicita un dato por consola hasta que cumpla con la función validadora.
+ * Función asíncrona de orden superior porque recibe un predicado validador.
+ * Usa un bucle y variables locales (paradigma imperativo). Es impura porque lee
+ * por consola y puede imprimir errores. Devuelve la entrada aceptada.
  */
 export async function pedirDatoValido(
     rl: Interface,
@@ -21,7 +23,9 @@ export async function pedirDatoValido(
 }
 
 /**
- * Solicita una opción numérica entera dentro de un rango [min, max].
+ * Función asíncrona e impura por la E/S que delega en pedirDatoValido.
+ * Usa un predicado puro como callback. La función flecha captura min y max
+ * en una clausura y verifica que la entrada sea un entero decimal dentro del rango.
  */
 export async function pedirOpcionRango(
     rl: Interface,
@@ -33,10 +37,11 @@ export async function pedirOpcionRango(
         rl,
         mensaje,
         (val) => {
-            const n = Number(val);
-            return Number.isInteger(n) && n >= min && n <= max;
+            const entrada = val.trim();
+            const n = Number(entrada);
+            return /^[+-]?\d+$/.test(entrada) && Number.isSafeInteger(n) && n >= min && n <= max;
         },
         `Opción inválida. Ingrese un número entre ${min} y ${max}.`
     );
-    return parseInt(resp, 10);
+    return Number(resp.trim());
 }

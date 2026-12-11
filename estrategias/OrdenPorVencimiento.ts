@@ -11,6 +11,9 @@ export class OrdenPorVencimiento implements EstrategiaOrden {
     /**
      * Ordena las tareas comparando los timestamps de sus fechas de vencimiento.
      * Las tareas sin fecha de vencimiento quedan ubicadas al final del listado.
+     * Método síncrono de instancia (POO, patrón Strategy). Usa sort, un método de orden
+     * superior, con un comparador como callback. El comparador es puro con la zona horaria fija. El parser representa las fechas ausentes con Infinity.
+     * El ordenamiento es puro bajo esas condiciones. sort modifica solo la copia superficial del arreglo.
      * @param tareas Lista inmutable de tareas a ordenar.
      * @returns Nuevo arreglo ordenado por fecha de vencimiento ascendente.
      */
