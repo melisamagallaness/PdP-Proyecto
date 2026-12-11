@@ -1,5 +1,9 @@
 /**
- * Valida si una cadena tiene el formato dd/mm/aaaa y corresponde a una fecha real.
+ * Valida si una cadena tiene el formato estricto `dd/mm/aaaa` y corresponde
+ * a una fecha existente en el calendario (controlando días por mes y años bisiestos).
+ *
+ * @param cadenaFecha Cadena de texto ingresada para validar.
+ * @returns `true` si el formato y la fecha son válidos; `false` en caso contrario.
  */
 export const esFechaValida = (cadenaFecha: string): boolean => {
     if (!cadenaFecha || typeof cadenaFecha !== "string") return false;
@@ -19,7 +23,13 @@ export const esFechaValida = (cadenaFecha: string): boolean => {
 };
 
 /**
- * Convierte "dd/mm/aaaa" o "dd/mm/aaaa a las hh:mm hs" en milisegundos (timestamp).
+ * Convierte una fecha en formato `"dd/mm/aaaa"` o `"dd/mm/aaaa a las hh:mm hs"`
+ * a su representación numérica en milisegundos (timestamp).
+ * Si la fecha es `null` o no coincide con el formato esperado, devuelve `Infinity`
+ * para ubicar las tareas sin vencimiento al final de los ordenamientos.
+ *
+ * @param fechaStr Cadena de fecha a convertir o `null`.
+ * @returns Timestamp en milisegundos, o `Infinity` si no hay fecha válida.
  */
 export const parsearFechaATimestamp = (fechaStr: string | null): number => {
     if (!fechaStr) return Infinity;
@@ -37,7 +47,10 @@ export const parsearFechaATimestamp = (fechaStr: string | null): number => {
 };
 
 /**
- * Devuelve la fecha y hora actual formateada.
+ * Obtiene la fecha y hora actual del sistema con el formato`"dd/mm/aaaa a las hh:mm hs"`.
+ * Es una función impura controlada (depende del reloj del sistema.
+ *
+ * @returns Cadena con la fecha y hora actual formateada.
  */
 export const obtenerFechaHoraActual = (): string => {
     const ahora = new Date();
